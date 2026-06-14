@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Hopweb Pro - Mobile IDE</title>
+    <!-- Prism.js for Premium Syntax Highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    <!-- Google Fonts & Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Inter:wght@300;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-icons/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --bg-glow: radial-gradient(circle at 50% 50%, #1e1b4b 0%, #09090b 100%);
+            --glass-bg: rgba(255, 255, 255, 0.03);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --accent-neon: #6366f1;
+            --accent-glow: rgba(99, 102, 241, 0.4);
+            --text-main: #f4f4f5;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-glow);
+            color: var(--text-main);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* App Bar */
+        .app-header {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--glass-border);
+            padding: 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .brand {
+            font-weight: 700;
+            font-size: 1.2rem;
+            letter-spacing: 1px;
+            background: linear-gradient(to right, #a5b4fc, #6366f1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .run-btn {
+            background: var(--accent-neon);
+            border: none;
+            color: white;
+            padding: 8px 18px;
+            border-radius: 12px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 0 15px var(--accent-glow);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .run-btn:active {
+            transform: scale(0.95);
+            box-shadow: 0 0 5px var(--accent-glow);
+        }
+
+        /* File Tabs */
+        .tab-bar {
+            display: flex;
+            background: rgba(0, 0, 0, 0.2);
+            border-bottom: 1px solid var(--glass-border);
+            overflow-x: auto;
+        }
+
+        .tab {
+            padding: 12px 20px;
+            font-size: 0.9rem;
+            opacity: 0.6;
+            border-right: 1px solid var(--glass-border);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s;
+        }
+
+        .tab.active {
+            background: var(--glass-bg);
+            opacity: 1;
+            border-bottom: 2px solid var(--accent-neon);
+            backdrop-filter: blur(10px);
+        }
+
+        /* Workspace Workspace Split */
+        .workspace {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Editor Container */
+        .editor-container {
+            flex: 1;
+            position: relative;
+            overflow: auto;
+            background: transparent;
+        }
+
+        /* Sync Editor Textarea & Highlight Overlay */
+        .editor-wrapper {
+            position: relative;
+            min-height: 100%;
+            width: 100%;
+        }
+
+        .code-input, .code-highlight {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            padding: 16px;
+            font-family: 'Fira Code', monospace;
+            font-size: 14px;
+            line-height: 1.5;
+            border: none;
+            outline: none;
+            background: transparent;
+            white-space: pre;
+            overflow: hidden;
+            word-wrap: normal;
+        }
+
+        .code-input {
+            color: transparent;
+            caret-color: #fff;
+            z-index: 2;
+            resize: none;
+            user-select: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .code-highlight {
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* Override Prism Padding & Background */
+        pre[class*="language-"] {
+            margin: 0 !important;
+            padding: 0 !important;
+            background: transparent !important;
+        }
+        code[class*="language-"] {
+            font-family: 'Fira Code', monospace !important;
+        }
+
+        /* Live Preview Window */
+        .preview-panel {
+            height: 40%;
+            background: #fff;
+            border-top: 2px solid var(--glass-border);
+            display: flex;
+            flex-direction: column;
+            transform: translateY(100%);
+            transition: transform 0.4s cubic-bezier(0.1, 0.76, 0.55, 0.94);
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            z-index: 5;
+        }
+
+        .preview-panel.open {
+            transform: translateY(0);
+        }
+
+        .preview-header {
+            background: #18181b;
+            padding: 8px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #27272a;
+        }
+
+        .preview-title {
+            font-size: 0.85rem;
+            color: #a1a1aa;
+            font-weight: 500;
+        }
+
+        .close-preview {
+            color: #ef4444;
+            cursor: pointer;
+            font-size: 1.2rem;
+        }
+
+        #output-frame {
+            flex: 1;
+            border: none;
+            background: #ffffff;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Top App Bar -->
+    <header class="app-header">
+        <div class="brand">
+            <i class="fa-solid legisl-code"></i> Hopweb <span style="font-weight:300; font-size: 0.9rem;">⭐ Pro</span>
+        </div>
+        <button class="run-btn" onclick="runCode()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg> RUN
+        </button>
+    </header>
+
+    <!-- File Management Tabs -->
+    <div class="tab-bar">
+        <div class="tab active" id="tab-html" onclick="switchTab('html')">
+            <span style="color: #ef4444;"><i class="fa-brands fa-html5"></i></span> index.html
+        </div>
+        <div class="tab" id="tab-css" onclick="switchTab('css')">
+            <span style="color: #3b82f6;"><i class="fa-brands fa-css3-alt"></i></span> style.css
+        </div>
+        <div class="tab" id="tab-js" onclick="switchTab('js')">
+            <span style="color: #eab308;"><i class="fa-brands fa-js"></i></span> script.js
+        </div>
+    </div>
+
+    <!-- Main Coding Workspace -->
+    <main class="workspace">
+        <div class="editor-container">
+            <div class="editor-wrapper">
+                <!-- Textarea for Typing -->
+                <textarea class="code-input" id="code-input" spellcheck="false" oninput="updateCode()" onkeydown="handleTabs(event)"></textarea>
+                <!-- Code Element for Prism Highlighting Overlay -->
+                <pre class="code-highlight"><code id="code-render" class="language-html"></code></pre>
+            </div>
+        </div>
+
+        <!-- Hidden Bottom Sheet for Web Output Preview -->
+        <div class="preview-panel" id="preview-panel">
+            <div class="preview-header">
+                <div class="preview-title"><i class="fa-solid fa-earth-americas"></i> Live Console & Preview Output</div>
+                <div class="close-preview" onclick="togglePreview(false)">✕</div>
+            </div>
+            <iframe id="output-frame"></iframe>
+        </div>
+    </main>
+
+    <!-- Prism JS Core Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-css.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+
+    <script>
+        // Default Code Templates for Users
+        const fileData = {
+            html: `<!DOCTYPE html>
+<html>
+<head>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <h1>Welcome to Hopweb Pro!</h1>
+    <p>Tap the RUN button to test logic.</p>
+    <button id="btn">Click Me</button>
+    
+    <script src="script.js"><\/script>
+</body>
+</html>`,
+            css: `body {
+    background: #0f172a;
+    color: white;
+    font-family: sans-serif;
+    text-align: center;
+    padding-top: 50px;
+}
+
+h1 {
+    color: #38bdf8;
+}`,
+            js: `document.getElementById('btn').addEventListener('click', () => {
+    alert('JavaScript working natively inside App!');
+});`
+        };
+
+        let currentTab = 'html';
+        const inputArea = document.getElementById('code-input');
+        const renderArea = document.getElementById('code-render');
+
+        // Initialize App Code
+        window.onload = () => {
+            loadTabContent();
+        };
+
+        function loadTabContent() {
+            inputArea.value = fileData[currentTab];
+            updateCode();
+        }
+
+        // Real-time Highlighting & Sync Textareas
+        function updateCode() {
+            fileData[currentTab] = inputArea.value;
+            
+            // Escape HTML entities to prevent rendering breaking
+            let cleanCode = inputArea.value
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;");
+
+            renderArea.innerHTML = cleanCode;
+            
+            // Set Prism Class & Apply Code Highlight Styling
+            renderArea.className = `language-${currentTab}`;
+            Prism.highlightElement(renderArea);
+        }
+
+        // Tab Switcher Controller
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.getElementById(`tab-${tabName}`).classList.add('active');
+            
+            currentTab = tabName;
+            loadTabContent();
+        }
+
+        // Handle Code Tab Indentations Inside Textarea
+        function handleTabs(e) {
+            if (e.key === 'Tab') {
+                e.preventDefault();
+                let start = inputArea.selectionStart;
+                let end = inputArea.selectionEnd;
+                inputArea.value = inputArea.value.substring(0, start) + "    " + inputArea.value.substring(end);
+                inputArea.selectionStart = inputArea.selectionEnd = start + 4;
+                updateCode();
+            }
+        }
+
+        function togglePreview(status) {
+            const panel = document.getElementById('preview-panel');
+            if(status) panel.classList.add('open');
+            else panel.classList.remove('open');
+        }
+
+        // Client-Side Rendering Logic (Injecting HTML + CSS + JS locally into Iframe)
+        function runCode() {
+            togglePreview(true);
+            const iframe = document.getElementById('output-frame');
+            
+            // Build Unified Output
+            const combinedSource = `
+                ${fileData.html}
+                <style>${fileData.css}</style>
+                <script>${fileData.js}<\/script>
+            `;
+            
+            const blob = new Blob([combinedSource], { type: 'text/html' });
+            iframe.src = URL.createObjectURL(blob);
+        }
+    </script>
+</body>
+</html>
